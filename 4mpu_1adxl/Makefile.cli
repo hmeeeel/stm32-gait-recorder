@@ -1,0 +1,63 @@
+# Command-line build mirroring the STM32CubeIDE "Debug" configuration.
+# Usage: make -f Makefile.cli [OPT=-O0]
+# Output: build_cli/4mpu_1adxl.{elf,bin,hex,map}
+
+TARGET  = 4mpu_1adxl
+BUILD   = build_cli
+PREFIX  = arm-none-eabi-
+CC      = $(PREFIX)gcc
+OBJCOPY = $(PREFIX)objcopy
+SIZE    = $(PREFIX)size
+OPT    ?= -O0
+
+C_SRCS := $(wildcard Core/Src/*.c) \
+          $(wildcard FATFS/App/*.c) $(wildcard FATFS/Target/*.c) \
+          $(wildcard Middlewares/Third_Party/FatFs/src/*.c) \
+          $(wildcard Middlewares/Third_Party/FatFs/src/option/*.c) \
+          $(wildcard Drivers/STM32F1xx_HAL_Driver/Src/*.c)
+ASM_SRCS := Core/Startup/startup_stm32f103rbtx.s
+
+# FatFs option/ holds alternative code pages; only ccsbcs.c and syscall.c are used by this project
+FATFS_OPT_USED := Middlewares/Third_Party/FatFs/src/option/ccsbcs.c \
+                  Middlewares/Third_Party/FatFs/src/option/syscall.c
+C_SRCS := $(filter-out Middlewares/Third_Party/FatFs/src/option/%,$(C_SRCS)) $(FATFS_OPT_USED)
+# HAL template files are not part of the build
+C_SRCS := $(filter-out %_template.c,$(C_SRCS))
+
+INCS = -IFATFS/Target -IFATFS/App -IThirdParty/eMD/driver/eMPL -IThirdParty/eMD/driver/include \
+       -ICore/Inc -IDrivers/STM32F1xx_HAL_Driver/Inc -IDrivers/STM32F1xx_HAL_Driver/Inc/Legacy \
+       -IMiddlewares/Third_Party/FatFs/src -IDrivers/CMSIS/Device/ST/STM32F1xx/Include -IDrivers/CMSIS/Include
+
+ARCH   = -mcpu=cortex-m3 -mthumb -mfloat-abi=soft --specs=nano.specs
+CFLAGS = $(ARCH) -std=gnu11 -g3 -DDEBUG -DUSE_HAL_DRIVER -DSTM32F103xB $(INCS) $(OPT) \
+         -ffunction-sections -fdata-sections -Wall -fstack-usage -MMD -MP
+LDFLAGS = $(ARCH) -TSTM32F103RBTX_FLASH.ld --specs=nosys.specs -Wl,-Map=$(BUILD)/$(TARGET).map \
+          -Wl,--gc-sections -static -Wl,--print-memory-usage -Wl,--start-group -lc -lm -Wl,--end-group
+
+OBJS = $(addprefix $(BUILD)/,$(C_SRCS:.c=.o) $(ASM_SRCS:.s=.o))
+
+all: $(BUILD)/$(TARGET).bin $(BUILD)/$(TARGET).hex
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: %.s
+	@mkdir -p $(dir $@)
+	$(CC) $(ARCH) -g3 -DDEBUG -c -x assembler-with-cpp $< -o $@
+
+$(BUILD)/$(TARGET).elf: $(OBJS)
+	$(CC) $(OBJS) $(LDFLAGS) -o $@
+	$(SIZE) $@
+
+$(BUILD)/$(TARGET).bin: $(BUILD)/$(TARGET).elf
+	$(OBJCOPY) -O binary $< $@
+
+$(BUILD)/$(TARGET).hex: $(BUILD)/$(TARGET).elf
+	$(OBJCOPY) -O ihex $< $@
+
+clean:
+	rm -rf $(BUILD)
+
+-include $(OBJS:.o=.d)
+.PHONY: all clean

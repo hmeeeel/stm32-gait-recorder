@@ -1,0 +1,39 @@
+# STM32CubeIDE / Eclipse workspace & build outputs
+.metadata/
+.mxproject
+*.launch
+4mpu_1adxl/Debug/
+4mpu_1adxl/Release/
+4mpu_1adxl/build_*/
+build/
+build_*/
+
+# Compiled firmware artifacts
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.ci
+
+# Recorded logs and exported CSV datasets
+*.csv
+out/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
